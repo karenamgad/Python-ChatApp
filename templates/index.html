@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Python Chat with AI</title>
+    <script
+      src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.js"
+      crossorigin="anonymous"
+      referrerpolicy="no-referrer"
+    ></script>
+
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
+
+      :root {
+        --primary: #0ea5e9;
+        --primary-dark: #0284c7;
+        --bg: #0f172a;
+        --bg-light: #1e293b;
+        --bg-card: #1e293b;
+        --text: #f1f5f9;
+        --text-muted: #94a3b8;
+        --border: #334155;
+        --message-sent: #0ea5e9;
+        --message-received: #334155;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family:
+          "Inter",
+          -apple-system,
+          BlinkMacSystemFont,
+          sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+
+      /* Animations */
+      @keyframes fadeInUp {
+        from {
+          opacity: 0;
+          transform: translateY(20px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @keyframes slideIn {
+        from {
+          opacity: 0;
+          transform: translateX(-10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateX(0);
+        }
+      }
+
+      @keyframes slideInRight {
+        from {
+          opacity: 0;
+          transform: translateX(10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateX(0);
+        }
+      }
+
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.5;
+        }
+      }
+
+      @keyframes bounce {
+        0%,
+        100% {
+          transform: translateY(0);
+        }
+        50% {
+          transform: translateY(-3px);
+        }
+      }
+
+      .chat-container {
+        width: 100%;
+        max-width: 700px;
+        background: var(--bg-card);
+        border-radius: 20px;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        overflow: hidden;
+        animation: fadeInUp 0.5s ease-out;
+        border: 1px solid var(--border);
+      }
+
+      .chat-header {
+        background: linear-gradient(
+          135deg,
+          var(--primary) 0%,
+          var(--primary-dark) 100%
+        );
+        padding: 24px 28px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .header-icon {
+        width: 44px;
+        height: 44px;
+        background: rgba(255, 255, 255, 0.2);
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .header-icon svg {
+        width: 24px;
+        height: 24px;
+        fill: white;
+      }
+
+      .header-text h1 {
+        font-size: 20px;
+        font-weight: 700;
+        color: white;
+      }
+
+      .header-text p {
+        font-size: 13px;
+        color: rgba(255, 255, 255, 0.8);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 2px;
+      }
+
+      .online-dot {
+        width: 8px;
+        height: 8px;
+        background: #4ade80;
+        border-radius: 50%;
+        animation: pulse 2s infinite;
+      }
+
+      .username-container {
+        display: flex;
+        padding: 16px 20px;
+        background: var(--bg);
+        align-items: center;
+        gap: 12px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      #current-username {
+        font-weight: 600;
+        color: var(--primary);
+        font-size: 14px;
+        white-space: nowrap;
+      }
+
+      #username-input {
+        flex: 1;
+        padding: 10px 16px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        font-size: 14px;
+        background: var(--bg-light);
+        color: var(--text);
+        outline: none;
+        transition: all 0.2s;
+      }
+
+      #username-input:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.2);
+      }
+
+      #update-username-button {
+        background: var(--bg-light);
+        color: var(--text);
+        border: 1px solid var(--border);
+        padding: 10px 18px;
+        border-radius: 10px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 500;
+        transition: all 0.2s;
+      }
+
+      #update-username-button:hover {
+        background: var(--border);
+        transform: translateY(-1px);
+      }
+
+      .chat-messages {
+        height: 420px;
+        overflow-y: auto;
+        padding: 20px;
+        background: var(--bg);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .chat-messages::-webkit-scrollbar {
+        width: 6px;
+      }
+
+      .chat-messages::-webkit-scrollbar-track {
+        background: transparent;
+      }
+
+      .chat-messages::-webkit-scrollbar-thumb {
+        background: var(--border);
+        border-radius: 3px;
+      }
+
+      .message {
+        display: flex;
+        align-items: flex-end;
+        gap: 10px;
+        animation: slideIn 0.3s ease-out;
+      }
+
+      .message img {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 2px solid var(--border);
+        transition: transform 0.2s;
+      }
+
+      .message img:hover {
+        transform: scale(1.1);
+      }
+
+      .message-content {
+        background: var(--message-received);
+        padding: 12px 16px;
+        border-radius: 18px;
+        border-bottom-left-radius: 4px;
+        max-width: 70%;
+      }
+
+      .message-username {
+        font-weight: 600;
+        font-size: 12px;
+        margin-bottom: 4px;
+        color: var(--primary);
+      }
+
+      .message-content > div:last-child {
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--text);
+      }
+
+      .message.sent {
+        flex-direction: row-reverse;
+        animation: slideInRight 0.3s ease-out;
+      }
+
+      .message.sent .message-content {
+        background: linear-gradient(
+          135deg,
+          var(--primary) 0%,
+          var(--primary-dark) 100%
+        );
+        border-radius: 18px;
+        border-bottom-right-radius: 4px;
+        border-bottom-left-radius: 18px;
+      }
+
+      .message.sent .message-username {
+        text-align: right;
+        color: rgba(255, 255, 255, 0.8);
+      }
+
+      .message.sent .message-content > div:last-child {
+        color: white;
+      }
+
+      .system-message {
+        text-align: center;
+        font-size: 12px;
+        color: var(--text-muted);
+        padding: 8px 16px;
+        background: var(--bg-light);
+        border-radius: 20px;
+        align-self: center;
+        animation: fadeInUp 0.3s ease-out;
+      }
+
+      .chat-input {
+        display: flex;
+        padding: 20px;
+        background: var(--bg-card);
+        border-top: 1px solid var(--border);
+        gap: 12px;
+      }
+
+      #message-input {
+        flex: 1;
+        padding: 14px 20px;
+        border: 1px solid var(--border);
+        border-radius: 25px;
+        font-size: 14px;
+        background: var(--bg);
+        color: var(--text);
+        outline: none;
+        transition: all 0.2s;
+      }
+
+      #message-input:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.2);
+      }
+
+      #message-input::placeholder {
+        color: var(--text-muted);
+      }
+
+      .btn {
+        border: none;
+        padding: 14px 20px;
+        border-radius: 25px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 600;
+        transition: all 0.2s;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      #send-button {
+        background: linear-gradient(
+          135deg,
+          var(--primary) 0%,
+          var(--primary-dark) 100%
+        );
+        color: white;
+      }
+
+      #send-button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(14, 165, 233, 0.4);
+      }
+
+      #send-button:active {
+        transform: translateY(0);
+      }
+
+      #ai-button {
+        background: var(--bg);
+        color: var(--text);
+        border: 1px solid var(--border);
+      }
+
+      #ai-button:hover {
+        background: var(--border);
+        transform: translateY(-2px);
+      }
+
+      #ai-button:hover svg {
+        animation: bounce 0.5s ease infinite;
+      }
+
+      .btn svg {
+        width: 18px;
+        height: 18px;
+      }
+
+      @media (max-width: 600px) {
+        body {
+          padding: 10px;
+        }
+
+        .chat-container {
+          border-radius: 16px;
+        }
+
+        .chat-header {
+          padding: 18px 20px;
+        }
+
+        .header-text h1 {
+          font-size: 18px;
+        }
+
+        .username-container {
+          flex-wrap: wrap;
+        }
+
+        #current-username {
+          width: 100%;
+          margin-bottom: 8px;
+        }
+
+        .chat-messages {
+          height: 350px;
+        }
+
+        .chat-input {
+          flex-wrap: wrap;
+        }
+
+        #message-input {
+          width: 100%;
+        }
+
+        .btn {
+          flex: 1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="chat-container">
+      <div class="chat-header">
+        <div class="header-icon">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"
+            />
+          </svg>
+        </div>
+        <div class="header-text">
+          <h1>Python Chat with AI</h1>
+          <p><span class="online-dot"></span> Online now</p>
+        </div>
+      </div>
+
+      <div class="username-container">
+        <span id="current-username"></span>
+        <input type="text" id="username-input" placeholder="New username" />
+        <button id="update-username-button">Update</button>
+      </div>
+
+      <div class="chat-messages" id="chat-messages"></div>
+
+      <div class="chat-input">
+        <input
+          type="text"
+          id="message-input"
+          placeholder="Type your message..."
+        />
+        <button id="send-button" class="btn">
+          <svg viewBox="0 0 24 24" fill="currentColor">
+            <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
+          </svg>
+          Send
+        </button>
+        <button id="ai-button" class="btn">
+          <svg viewBox="0 0 24 24" fill="currentColor">
+            <path
+              d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"
+            />
+          </svg>
+          Ask AI
+        </button>
+      </div>
+    </div>
+
+    <script>
+      const socket = io();
+      const chatMessages = document.getElementById("chat-messages");
+      const messageInput = document.getElementById("message-input");
+      const sendButton = document.getElementById("send-button");
+      const currentUsernameSpan = document.getElementById("current-username");
+      const usernameInput = document.getElementById("username-input");
+      const updateUsernameButton = document.getElementById(
+        "update-username-button",
+      );
+      const aiButton = document.getElementById("ai-button");
+
+      let currentUsername = "";
+
+      socket.on("set_username", (data) => {
+        currentUsername = data.username;
+        currentUsernameSpan.textContent = `Your username: ${currentUsername}`;
+      });
+
+      socket.on("user_joined", (data) => {
+        addMessage(`${data.username} joined the chat`, "system");
+      });
+
+      socket.on("user_left", (data) => {
+        addMessage(`${data.username} left the chat`, "system");
+      });
+
+      socket.on("new_message", (data) => {
+        addMessage(data.message, "user", data.username, data.avatar);
+      });
+
+      socket.on("username_updated", (data) => {
+        addMessage(
+          `${data.old_username} changed their name to ${data.new_username}`,
+          "system",
+        );
+        if (data.old_username === currentUsername) {
+          currentUsername = data.new_username;
+          currentUsernameSpan.textContent = `Your username: ${currentUsername}`;
+        }
+      });
+
+      sendButton.addEventListener("click", sendMessage);
+      messageInput.addEventListener("keypress", (e) => {
+        if (e.key === "Enter") sendMessage();
+      });
+      updateUsernameButton.addEventListener("click", updateUsername);
+
+      aiButton.addEventListener("click", () => {
+        const message = messageInput.value.trim();
+        if (message) {
+          socket.emit("send_message", { message: "/ai " + message });
+          messageInput.value = "";
+        }
+      });
+
+      function sendMessage() {
+        const message = messageInput.value.trim();
+        if (message) {
+          socket.emit("send_message", { message });
+          messageInput.value = "";
+        }
+      }
+
+      function updateUsername() {
+        const newUsername = usernameInput.value.trim();
+        if (newUsername && newUsername !== currentUsername) {
+          socket.emit("update_username", { username: newUsername });
+          usernameInput.value = "";
+        }
+      }
+
+      function addMessage(message, type, username = "", avatar = "") {
+        const messageElement = document.createElement("div");
+
+        if (type === "user") {
+          messageElement.className = "message";
+          const isSentMessage = username === currentUsername;
+          if (isSentMessage) messageElement.classList.add("sent");
+
+          const avatarImg = document.createElement("img");
+          avatarImg.src = avatar;
+          messageElement.appendChild(avatarImg);
+
+          const contentDiv = document.createElement("div");
+          contentDiv.className = "message-content";
+
+          const usernameDiv = document.createElement("div");
+          usernameDiv.className = "message-username";
+          usernameDiv.textContent = username;
+          contentDiv.appendChild(usernameDiv);
+
+          const messageText = document.createElement("div");
+          messageText.textContent = message;
+          contentDiv.appendChild(messageText);
+
+          messageElement.appendChild(contentDiv);
+        } else {
+          messageElement.className = "system-message";
+          messageElement.textContent = message;
+        }
+
+        chatMessages.appendChild(messageElement);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      }
+    </script>
+  </body>
+</html>
